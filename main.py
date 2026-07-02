@@ -59,11 +59,15 @@ class GrindingExpertSystem:
         self.time_data = []          # 时间数据（秒）
         self.power_data = []         # 功率数据
         self.feed_rate_data = []     # 给矿量数据
+        self.concentration_data = [] # 浓度数据
+        self.water_rate_data = []    # 补水量数据
 
         # 当前显示值
         self.current_power = 0.0
         self.current_sound = 0.0
+        self.current_concentration = 0.0
         self.current_feed_rate = self.sensor.feed_rate
+        self.current_water_rate = self.sensor.water_rate
         self.current_action = "系统初始化中..."
 
         # 当前时间（秒）
@@ -123,6 +127,16 @@ class GrindingExpertSystem:
         self.feed_label = ttk.Label(info_row1, text="0.00 t/h", font=("Microsoft YaHei", 14, "bold"), foreground="blue")
         self.feed_label.pack(side=tk.LEFT, padx=10)
 
+        # 浓度标签
+        ttk.Label(info_row1, text="浓度：", font=("Microsoft YaHei", 12, "bold")).pack(side=tk.LEFT, padx=20)
+        self.concentration_label = ttk.Label(info_row1, text="0.00 %", font=("Microsoft YaHei", 14, "bold"), foreground="purple")
+        self.concentration_label.pack(side=tk.LEFT, padx=10)
+
+        # 补水量标签
+        ttk.Label(info_row1, text="补水量：", font=("Microsoft YaHei", 12, "bold")).pack(side=tk.LEFT, padx=20)
+        self.water_label = ttk.Label(info_row1, text="0.00 m³/h", font=("Microsoft YaHei", 14, "bold"), foreground="teal")
+        self.water_label.pack(side=tk.LEFT, padx=10)
+
         # 第二行：控制指令
         info_row2 = ttk.Frame(info_frame)
         info_row2.pack(fill=tk.X, pady=5)
@@ -173,9 +187,10 @@ class GrindingExpertSystem:
         # 设置中文字体
         self._setup_chinese_font()
 
-        # 初始化两条曲线
+        # 初始化曲线
         self.line_power, = self.ax.plot([], [], 'r-', linewidth=1.5, label='功率 (kW)')
         self.line_feed, = self.ax.plot([], [], 'b-', linewidth=1.5, label='给矿量 (t/h)')
+        self.line_concentration, = self.ax.plot([], [], 'm-', linewidth=1.5, label='浓度 (%)')
 
         # 设置图表属性
         self.ax.set_xlabel('时间 (秒)', fontsize=11)
@@ -256,8 +271,10 @@ class GrindingExpertSystem:
 
                 # 3. 执行控制指令
                 current_feed = sensor_data['feed_rate']
-                new_feed = self.rule_engine.execute(control_cmd, current_feed)
+                current_water = sensor_data['water_rate']
+                new_feed, new_water = self.rule_engine.execute(control_cmd, current_feed, current_water)
                 self.sensor.set_feed_rate(new_feed)
+                self.sensor.set_water_rate(new_water)
 
                 # 4. 更新数据（线程安全）
                 with self.data_lock:
@@ -265,11 +282,15 @@ class GrindingExpertSystem:
                     self.time_data.append(self.elapsed_time)
                     self.power_data.append(sensor_data['power'])
                     self.feed_rate_data.append(new_feed)
+                    self.concentration_data.append(sensor_data['concentration'])
+                    self.water_rate_data.append(new_water)
 
                     # 更新当前显示值
                     self.current_power = sensor_data['power']
                     self.current_sound = sensor_data['sound']
+                    self.current_concentration = sensor_data['concentration']
                     self.current_feed_rate = new_feed
+                    self.current_water_rate = new_water
                     self.current_action = control_cmd['action_desc']
 
                     # 只保留最近 max_data_points 个数据点
@@ -277,6 +298,8 @@ class GrindingExpertSystem:
                         self.time_data = self.time_data[-self.max_data_points:]
                         self.power_data = self.power_data[-self.max_data_points:]
                         self.feed_rate_data = self.feed_rate_data[-self.max_data_points:]
+                        self.concentration_data = self.concentration_data[-self.max_data_points:]
+                        self.water_rate_data = self.water_rate_data[-self.max_data_points:]
 
                 # 5. 休眠到下一个控制周期
                 time.sleep(self.control_cycle)
@@ -302,9 +325,13 @@ class GrindingExpertSystem:
                 time_data = list(self.time_data)
                 power_data = list(self.power_data)
                 feed_data = list(self.feed_rate_data)
+                concentration_data = list(self.concentration_data)
+                water_data = list(self.water_rate_data)
                 current_power = self.current_power
                 current_sound = self.current_sound
+                current_concentration = self.current_concentration
                 current_feed = self.current_feed_rate
+                current_water = self.current_water_rate
                 current_action = self.current_action
                 elapsed_time = self.elapsed_time
 
@@ -312,11 +339,21 @@ class GrindingExpertSystem:
             self.power_label.config(text=f"{current_power:.2f} kW")
             self.sound_label.config(text=f"{current_sound:.2f} dB")
             self.feed_label.config(text=f"{current_feed:.2f} t/h")
+            self.concentration_label.config(text=f"{current_concentration:.2f} %")
+            self.water_label.config(text=f"{current_water:.2f} m³/h")
             self.action_label.config(text=current_action)
             self.time_label.config(text=f"{elapsed_time} 秒")
 
-            # 高功率时改变指令文字颜色
-            if "减少" in current_action:
+            # 浓度超标时标签变红
+            if current_concentration > 85:
+                self.concentration_label.config(foreground="red")
+            else:
+                self.concentration_label.config(foreground="purple")
+
+            # 控制指令颜色
+            if "浓度超标" in current_action:
+                self.action_label.config(foreground="red")
+            elif "减少" in current_action:
                 self.action_label.config(foreground="red")
             elif "增加" in current_action:
                 self.action_label.config(foreground="blue")
@@ -327,12 +364,13 @@ class GrindingExpertSystem:
             if len(time_data) > 0:
                 self.line_power.set_data(time_data, power_data)
                 self.line_feed.set_data(time_data, feed_data)
+                self.line_concentration.set_data(time_data, concentration_data)
 
                 # 自动调整坐标轴范围
                 self.ax.set_xlim(max(0, time_data[0]), max(time_data[-1], 10))
 
-                # 计算 Y 轴范围（同时考虑功率和给矿量）
-                all_values = power_data + feed_data
+                # 计算 Y 轴范围（同时考虑所有数据）
+                all_values = power_data + feed_data + concentration_data
                 if all_values:
                     y_min = min(all_values) * 0.95
                     y_max = max(all_values) * 1.05

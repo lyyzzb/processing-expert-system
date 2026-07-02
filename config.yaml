@@ -14,6 +14,12 @@ simulation:
   sound_std: 5
   # 初始给矿量（t/h）
   initial_feed_rate: 100
+  # 球磨机浓度均值（%）
+  concentration_mean: 80
+  # 球磨机浓度标准差（%）
+  concentration_std: 5
+  # 初始补水量（m³/h）
+  initial_water_rate: 50
   # 数据采集周期（秒）
   sample_interval: 5
 
@@ -29,6 +35,16 @@ rules:
   min_feed_rate: 50
   # 最大给矿量（t/h）
   max_feed_rate: 200
+  # 球磨机浓度高阈值（%），超过此值则增加补水并减少矿量
+  concentration_high_threshold: 85
+  # 浓度超标时补水量调整步长（m³/h）
+  water_adjust_step: 20
+  # 浓度超标时给矿量减少步长（t/h）
+  concentration_feed_reduce_step: 3
+  # 最小补水量（m³/h）
+  min_water_rate: 0
+  # 最大补水量（m³/h）
+  max_water_rate: 150
 
 # UI 配置
 ui:
