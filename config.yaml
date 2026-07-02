@@ -1,0 +1,42 @@
+# ======================================
+# 磨矿专家系统配置文件
+# ======================================
+
+# 仿真参数
+simulation:
+  # 磨机功率正态分布均值（kW）
+  power_mean: 1350
+  # 磨机功率正态分布标准差（kW）
+  power_std: 80
+  # 磨音均值（dB）
+  sound_mean: 85
+  # 磨音标准差（dB）
+  sound_std: 5
+  # 初始给矿量（t/h）
+  initial_feed_rate: 100
+  # 数据采集周期（秒）
+  sample_interval: 5
+
+# 控制规则
+rules:
+  # 功率高阈值（kW），超过此值则减少给矿量
+  power_high_threshold: 1400
+  # 功率低阈值（kW），低于此值则增加给矿量（预留）
+  power_low_threshold: 1200
+  # 给矿量调整步长（t/h）
+  feed_adjust_step: 5
+  # 最小给矿量（t/h）
+  min_feed_rate: 50
+  # 最大给矿量（t/h）
+  max_feed_rate: 200
+
+# UI 配置
+ui:
+  # 窗口标题
+  window_title: "磨矿专家系统 - 实时监控"
+  # 图表显示最大数据点数
+  max_data_points: 120
+  # 图表刷新间隔（毫秒）
+  chart_refresh_interval: 500
+  # 控制周期（秒）
+  control_cycle: 5
